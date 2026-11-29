@@ -10,38 +10,49 @@ import defines;
 
 // --------------------------------------------------------
 
-export class MyFrame : public wxFrame
+export class LoginFrame : public wxFrame
 {
 public:
-    MyFrame(const wxString &title);
+    LoginFrame(const wxString &title);
 
 private:
     wxButton *login_button;
-    wxTextCtrl *text_input;
+    wxTextCtrl *text_input_address;
+    wxTextCtrl *text_input_login;
+    wxTextCtrl *text_input_password;
     void OnLogin(wxCommandEvent &event);
 };
 
-MyFrame::MyFrame(const wxString &title) : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 150))
+LoginFrame::LoginFrame(const wxString &title) : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 250))
 {
     wxPanel *panel = new wxPanel(this, wxID_ANY);
 
-    text_input = new wxTextCtrl(panel, ID::ID_INPUT, "", wxDefaultPosition, wxSize(250, -1));
-    text_input->SetHint("Enter database address");
+    wxStaticText *address_label = new wxStaticText(panel, wxID_ANY, "Enter your database address: ", wxPoint(10, 0), wxSize(250, -1));
 
-    login_button = new wxButton(panel, ID::ID_LOGIN, wxT("Login"), wxPoint(5, 30));
-    login_button->Bind(wxEVT_BUTTON, &MyFrame::OnLogin, this);
+    text_input_address = new wxTextCtrl(panel, ID::ID_INPUT, "", wxPoint(10, 20), wxSize(250, -1));
+    text_input_address->SetHint("e.g. 127.0.0.1");
 
+    wxStaticText *login_label = new wxStaticText(panel, wxID_ANY, "Enter your database account login: ", wxPoint(10, 50), wxSize(250, -1));
+
+    text_input_login = new wxTextCtrl(panel, ID::ID_INPUT, "", wxPoint(10, 70), wxSize(250, -1));
+    text_input_login->SetHint("e.g. login@example.com");
+
+    wxStaticText *password_label = new wxStaticText(panel, wxID_ANY, "Enter your database account password: ", wxPoint(10, 100), wxSize(250, -1));
+
+    text_input_password = new wxTextCtrl(panel, ID::ID_INPUT, "", wxPoint(10, 120), wxSize(250, -1));
+    text_input_password->SetHint("e.g. password123");
+
+    login_button = new wxButton(panel, ID::ID_LOGIN, wxT("Connect"), wxPoint(10, 150));
+    login_button->Bind(wxEVT_BUTTON, &LoginFrame::OnLogin, this);
     // SetIcon(wxIcon(wxT("web.xpm")));
 
-    login_button->SetFocus();
     Centre();
 };
 
-void MyFrame::OnLogin(wxCommandEvent &event)
+void LoginFrame::OnLogin(wxCommandEvent &event)
 {
-    wxString input = text_input->GetValue();
-    if (input != "")
-    {
-    }
-    wxMessageBox("Entered value: " + input, "Input value");
+    wxString address_input = text_input_address->GetValue();
+    wxString login_input = text_input_login->GetValue();
+    wxString password_input = text_input_password->GetValue();
+    wxMessageBox("address: " + address_input + "\nlogin: " + login_input + "\npassword: " + password_input, "Input values");
 };

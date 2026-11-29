@@ -11,7 +11,7 @@ wxIMPLEMENT_APP(MyApp);
 
 bool MyApp::OnInit()
 {
-    MyFrame *simple = new MyFrame(wxT("Simple App"));
+    LoginFrame *simple = new LoginFrame(wxT("Simple App"));
     simple->Show(true);
 
     return true;
