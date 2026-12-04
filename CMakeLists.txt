@@ -21,6 +21,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(wxWidgets)
  
 set(PostgreSQL_ROOT "C:/PostgreSQL/19")
+set(PostgreSQL_LIBRARY "C:/PostgreSQL/19/lib/libpq.lib" CACHE FILEPATH "" FORCE)
 set(SKIP_BUILD_TEST ON CACHE BOOL "" FORCE)
 
 message(STATUS "Fetching libpqxx...")
@@ -45,7 +46,11 @@ set(MODULES
    src/modules/common/defines.cppm
 )
 
-add_executable(main WIN32 ${SRCS})
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+   add_executable(main WIN32 ${SRCS})
+else()
+   add_executable(main ${SRCS})
+endif()
 
 target_sources(main
    PRIVATE
