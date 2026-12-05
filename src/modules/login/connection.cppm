@@ -4,12 +4,7 @@ module;
 
 export module connection;
 import defines;
-
-// --------------------------------------------------------
-// Test login
-#define PASS "1"
-
-// --------------------------------------------------------
+import main_program;
 
 export class LoginFrame : public wxFrame
 {
@@ -43,18 +38,18 @@ LoginFrame::LoginFrame(const wxString &title, std::optional<pqxx::connection> &d
 
     wxStaticText *address_label = new wxStaticText(panel, wxID_ANY, "Enter your database address: ", wxPoint(10, 0), wxSize(250, -1));
 
-    text_input_address = new wxTextCtrl(panel, ID::ID_INPUT, "", wxPoint(10, 20), wxSize(250, -1));
+    text_input_address = new wxTextCtrl(panel, wxID_ANY, "127.0.0.1", wxPoint(10, 20), wxSize(250, -1));
     text_input_address->SetHint("e.g. 127.0.0.1");
 
     wxStaticText *login_label = new wxStaticText(panel, wxID_ANY, "Enter your database account login: ", wxPoint(10, 50), wxSize(250, -1));
 
-    text_input_login = new wxTextCtrl(panel, ID::ID_INPUT, "", wxPoint(10, 70), wxSize(250, -1));
-    text_input_login->SetHint("e.g. login@example.com");
+    text_input_login = new wxTextCtrl(panel, wxID_ANY, "student", wxPoint(10, 70), wxSize(250, -1));
+    text_input_login->SetHint("login...");
 
     wxStaticText *password_label = new wxStaticText(panel, wxID_ANY, "Enter your database account password: ", wxPoint(10, 100), wxSize(250, -1));
 
-    text_input_password = new wxTextCtrl(panel, ID::ID_INPUT, "", wxPoint(10, 120), wxSize(250, -1));
-    text_input_password->SetHint("e.g. password123");
+    text_input_password = new wxTextCtrl(panel, wxID_ANY, "student", wxPoint(10, 120), wxSize(250, -1), wxTE_PASSWORD);
+    text_input_password->SetHint("password...");
 
     login_button = new wxButton(panel, ID::ID_LOGIN, wxT("Connect"), wxPoint(10, 150));
     // SetIcon(wxIcon(wxT("web.xpm")));
@@ -75,28 +70,17 @@ void LoginFrame::OnLogin(wxCommandEvent &event)
     {
         database.emplace(connection_string.ToStdString());
         wxMessageBox("Connected Succesfully!");
-
-        // -------------------------------------------------------------------------
-        // Test of connection
-        pqxx::read_transaction tx{*database};
-        pqxx::result res = tx.exec("SELECT id, imie, nazwisko FROM klienci;");
-
-        for (auto const &row : res)
-        {
-            int id = row["id"].as<int>();
-            wxString imie = wxString::FromUTF8(row["imie"].c_str());
-            wxString nazwisko = wxString::FromUTF8(row["nazwisko"].c_str());
-
-            std::cout << "id: " << id
-                      << " | imie: " << imie.ToUTF8()
-                      << " | nazwisko: " << nazwisko.ToUTF8() << '\n';
-        }
-
-        tx.commit();
-        // -------------------------------------------------------------------------
     }
     catch (const std::exception &e)
     {
         wxMessageBox(e.what(), "Connection Error!", wxOK | wxICON_ERROR, this);
+        return;
     }
+
+    mainFrame *main = new mainFrame(login_input, database);
+    main->Show(true);
+
+    wxTheApp->SetTopWindow(main);
+
+    Close();
 };

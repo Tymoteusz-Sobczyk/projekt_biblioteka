@@ -42,8 +42,9 @@ set(SRCS
 )
 
 set(MODULES 
-   src/modules/database/connection.cppm
+   src/modules/login/connection.cppm
    src/modules/common/defines.cppm
+   src/modules/main/mainFrame.cppm
 )
 
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
