@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:19
+    container_name: projekt_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: user1
+      POSTGRES_PASSWORD: pass123
+      POSTGRES_DB: biblioteka
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: db_admin_panel
+    environment:
+      PGADMIN_DEFAULT_EMAIL: user1@mail.com
+      PGADMIN_DEFAULT_PASSWORD: pass123
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+volumes:
+  pgdata:

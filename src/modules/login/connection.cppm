@@ -43,12 +43,12 @@ LoginFrame::LoginFrame(const wxString &title, std::optional<pqxx::connection> &d
 
     wxStaticText *login_label = new wxStaticText(panel, wxID_ANY, "Enter your database account login: ", wxPoint(10, 50), wxSize(250, -1));
 
-    text_input_login = new wxTextCtrl(panel, wxID_ANY, "student", wxPoint(10, 70), wxSize(250, -1));
+    text_input_login = new wxTextCtrl(panel, wxID_ANY, "user1", wxPoint(10, 70), wxSize(250, -1));
     text_input_login->SetHint("login...");
 
     wxStaticText *password_label = new wxStaticText(panel, wxID_ANY, "Enter your database account password: ", wxPoint(10, 100), wxSize(250, -1));
 
-    text_input_password = new wxTextCtrl(panel, wxID_ANY, "student", wxPoint(10, 120), wxSize(250, -1), wxTE_PASSWORD);
+    text_input_password = new wxTextCtrl(panel, wxID_ANY, "pass123", wxPoint(10, 120), wxSize(250, -1), wxTE_PASSWORD);
     text_input_password->SetHint("password...");
 
     login_button = new wxButton(panel, ID::ID_LOGIN, wxT("Connect"), wxPoint(10, 150));
@@ -59,7 +59,7 @@ LoginFrame::LoginFrame(const wxString &title, std::optional<pqxx::connection> &d
 
 void LoginFrame::OnLogin(wxCommandEvent &event)
 {
-    wxString database_name_input = "cwiczenia";
+    wxString database_name_input = "biblioteka";
     // placeholder db name
     wxString address_input = text_input_address->GetValue();
     wxString login_input = text_input_login->GetValue();
