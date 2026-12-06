@@ -13,6 +13,7 @@ wxIMPLEMENT_APP(MyApp);
 
 bool MyApp::OnInit()
 {
+
     LoginFrame *simple = new LoginFrame(wxT("Simple App"), database);
     simple->Show(true);
 

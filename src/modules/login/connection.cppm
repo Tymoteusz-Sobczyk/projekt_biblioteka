@@ -32,7 +32,7 @@ EVT_BUTTON(ID_LOGIN, LoginFrame::OnLogin)
 END_EVENT_TABLE()
 
 LoginFrame::LoginFrame(const wxString &title, std::optional<pqxx::connection> &database)
-    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 250)), database(database)
+    : wxFrame(NULL, wxID_ANY, title, wxPoint(0, 0), wxSize(400, 250)), database(database)
 {
     wxPanel *panel = new wxPanel(this, wxID_ANY);
 
@@ -65,7 +65,12 @@ void LoginFrame::OnLogin(wxCommandEvent &event)
     wxString login_input = text_input_login->GetValue();
     wxString password_input = text_input_password->GetValue();
 
-    wxString connection_string = "host=" + address_input + " port=5432 dbname=" + database_name_input + " user=" + login_input + " password=" + password_input;
+    session_info_t session_info{
+        .user_name = login_input,
+        .database_name = database_name_input,
+        .server_addr = address_input};
+
+    wxString connection_string = "host=" + session_info.server_addr + " port=5432 dbname=" + session_info.database_name + " user=" + session_info.user_name + " password=" + password_input;
     try
     {
         database.emplace(connection_string.ToStdString());
@@ -77,7 +82,7 @@ void LoginFrame::OnLogin(wxCommandEvent &event)
         return;
     }
 
-    mainFrame *main = new mainFrame(login_input, database);
+    mainFrame *main = new mainFrame(login_input, database, session_info);
     main->Show(true);
 
     wxTheApp->SetTopWindow(main);
