@@ -4,6 +4,7 @@ module;
 
 export module connection;
 import defines;
+import table;
 import main_program;
 
 export class LoginFrame : public wxFrame

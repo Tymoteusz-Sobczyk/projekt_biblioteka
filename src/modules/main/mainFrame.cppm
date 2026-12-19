@@ -6,6 +6,7 @@ module;
 
 export module main_program;
 import defines;
+import table;
 
 export class mainFrame : public wxFrame
 {
@@ -26,6 +27,7 @@ mainFrame::mainFrame(const wxString &title, std::optional<pqxx::connection> &dat
 
     wxPanel *window1 = new wxPanel(notebook, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSIMPLE_BORDER | wxTAB_TRAVERSAL);
     wxStaticText *window1_label = new wxStaticText(window1, wxID_ANY, "Okieno1", wxDefaultPosition, wxDefaultSize);
+    createTable(window1, 10, 5);
 
     wxPanel *window2 = new wxPanel(notebook, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSIMPLE_BORDER | wxTAB_TRAVERSAL);
     wxStaticText *window2_label = new wxStaticText(window2, wxID_ANY, "Okieno2", wxDefaultPosition, wxDefaultSize);

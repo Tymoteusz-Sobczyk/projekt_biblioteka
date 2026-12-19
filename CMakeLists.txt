@@ -44,6 +44,7 @@ set(SRCS
 set(MODULES 
    src/modules/login/connection.cppm
    src/modules/common/defines.cppm
+   src/modules/common/table.cppm
    src/modules/main/mainFrame.cppm
 )
 
