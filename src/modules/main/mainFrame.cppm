@@ -44,7 +44,7 @@ mainFrame::mainFrame(const wxString &title, std::optional<pqxx::connection> &dat
 
     int widths[]{-2, -1, -1};
     statusBar->SetFieldsCount(WXSIZEOF(widths), widths);
-    statusBar->SetStatusText(wxT("Hello, ") + session_info.user_name + wxT("!") wxT("\tserver: ") + session_info.database_name + wxT("\taddress: ") + session_info.server_addr, 0);
+    statusBar->SetStatusText(wxT("Hello, ") + session_info.login + wxT("!") wxT("\tserver: ") + session_info.database_name + wxT("\taddress: ") + session_info.server_addr, 0);
     statusBar->SetStatusText(wxT("Placeholder"), 1);
 
     Centre();

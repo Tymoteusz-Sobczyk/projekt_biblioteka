@@ -27,7 +27,7 @@ CREATE TABLE klienci(
     miasto          VARCHAR(50) NOT NULL,
     adres           VARCHAR(50) NOT NULL,
     kod_pocztowy    VARCHAR(50) NOT NULL,
-    email          VARCHAR(50)
+    email           VARCHAR(50)
 );
 
 CREATE TABLE wypozyczenia(

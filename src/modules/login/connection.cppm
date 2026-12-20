@@ -6,7 +6,9 @@ export module connection;
 import defines;
 import table;
 import main_program;
+import stream_handle;
 
+session_info_t session_info = getSessionInfo();
 export class LoginFrame : public wxFrame
 {
 public:
@@ -16,9 +18,12 @@ private:
     std::optional<pqxx::connection> &database;
     wxButton *login_button;
     wxTextCtrl *text_input_address;
+    wxTextCtrl *text_input_database_name;
     wxTextCtrl *text_input_login;
     wxTextCtrl *text_input_password;
     void OnLogin(wxCommandEvent &event);
+    // Loads default values
+    session_info_t session_info = getSessionInfo();
 
     // This class handles events
 
@@ -33,26 +38,32 @@ EVT_BUTTON(ID_LOGIN, LoginFrame::OnLogin)
 END_EVENT_TABLE()
 
 LoginFrame::LoginFrame(const wxString &title, std::optional<pqxx::connection> &database)
-    : wxFrame(NULL, wxID_ANY, title, wxPoint(0, 0), wxSize(400, 250)), database(database)
+    : wxFrame(NULL, wxID_ANY, title, wxPoint(0, 0), wxSize(400, 500)), database(database)
 {
+
     wxPanel *panel = new wxPanel(this, wxID_ANY);
 
     wxStaticText *address_label = new wxStaticText(panel, wxID_ANY, "Enter your database address: ", wxPoint(10, 0), wxSize(250, -1));
 
-    text_input_address = new wxTextCtrl(panel, wxID_ANY, "127.0.0.1", wxPoint(10, 20), wxSize(250, -1));
+    text_input_address = new wxTextCtrl(panel, wxID_ANY, session_info.server_addr, wxPoint(10, 20), wxSize(250, -1));
     text_input_address->SetHint("e.g. 127.0.0.1");
 
-    wxStaticText *login_label = new wxStaticText(panel, wxID_ANY, "Enter your database account login: ", wxPoint(10, 50), wxSize(250, -1));
+    wxStaticText *database_name_label = new wxStaticText(panel, wxID_ANY, "Enter your database name: ", wxPoint(10, 50), wxSize(250, -1));
 
-    text_input_login = new wxTextCtrl(panel, wxID_ANY, "user1", wxPoint(10, 70), wxSize(250, -1));
+    text_input_database_name = new wxTextCtrl(panel, wxID_ANY, session_info.database_name, wxPoint(10, 70), wxSize(250, -1));
+    text_input_database_name->SetHint("database...");
+
+    wxStaticText *login_label = new wxStaticText(panel, wxID_ANY, "Enter your database account login: ", wxPoint(10, 100), wxSize(250, -1));
+
+    text_input_login = new wxTextCtrl(panel, wxID_ANY, session_info.login, wxPoint(10, 120), wxSize(250, -1));
     text_input_login->SetHint("login...");
 
-    wxStaticText *password_label = new wxStaticText(panel, wxID_ANY, "Enter your database account password: ", wxPoint(10, 100), wxSize(250, -1));
+    wxStaticText *password_label = new wxStaticText(panel, wxID_ANY, "Enter your database account password: ", wxPoint(10, 150), wxSize(250, -1));
 
-    text_input_password = new wxTextCtrl(panel, wxID_ANY, "pass123", wxPoint(10, 120), wxSize(250, -1), wxTE_PASSWORD);
+    text_input_password = new wxTextCtrl(panel, wxID_ANY, session_info.password, wxPoint(10, 170), wxSize(250, -1), wxTE_PASSWORD);
     text_input_password->SetHint("password...");
 
-    login_button = new wxButton(panel, ID::ID_LOGIN, wxT("Connect"), wxPoint(10, 150));
+    login_button = new wxButton(panel, ID::ID_LOGIN, wxT("Connect"), wxPoint(10, 200));
     // SetIcon(wxIcon(wxT("web.xpm")));
 
     Centre();
@@ -60,18 +71,11 @@ LoginFrame::LoginFrame(const wxString &title, std::optional<pqxx::connection> &d
 
 void LoginFrame::OnLogin(wxCommandEvent &event)
 {
-    wxString database_name_input = "biblioteka";
-    // placeholder db name
     wxString address_input = text_input_address->GetValue();
     wxString login_input = text_input_login->GetValue();
     wxString password_input = text_input_password->GetValue();
 
-    session_info_t session_info{
-        .user_name = login_input,
-        .database_name = database_name_input,
-        .server_addr = address_input};
-
-    wxString connection_string = "host=" + session_info.server_addr + " port=5432 dbname=" + session_info.database_name + " user=" + session_info.user_name + " password=" + password_input;
+    wxString connection_string = "host=" + session_info.server_addr + " port=5432 dbname=" + session_info.database_name + " user=" + session_info.login + " password=" + password_input;
     try
     {
         database.emplace(connection_string.ToStdString());
