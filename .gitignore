@@ -1,2 +1,13 @@
-build
-.vscode
+# Build directories
+build/
+cmake-build-*/
+out/
+
+# IDE / editor files
+.vscode/
+.idea/
+*.user
+
+# Local config / secrets
+config.txt
+*.local
