@@ -1,11 +1,46 @@
 module;
 #include "wx/grid.h"
+#include <pqxx/pqxx>
+#include <iostream>
 
 export module table;
 import defines;
 
-export void createTable(wxWindow *parent, int rows, int columns)
+// Function defines
+std::vector<std::vector<std::string>> getData(wxString const &query, std::optional<pqxx::connection> &database)
 {
+    try{
+        pqxx::work transaction(*database);
+
+        pqxx::result result = transaction.exec(query.ToStdString(wxConvUTF8));
+        auto amount_of_rows = result.size();
+        auto amount_of_columns = result.columns();
+
+        std::vector<std::vector<std::string>> rows(amount_of_rows, std::vector<std::string>(amount_of_columns));
+        transaction.commit();
+        for (int row = 0; row < amount_of_rows; ++row)
+        {
+            for (int column = 0; column < amount_of_columns; ++column)
+            {
+                rows[row][column] = result[row][column].as<std::string>();
+            }
+        }
+        return rows;
+    }catch (std::exception const &e){
+        std::cerr << e.what() << "\n";
+        return {};
+    }
+}
+
+export wxGrid *createTable(wxWindow *parent, int const &rows, int const &columns, std::optional<pqxx::connection> &database, wxString query, wxString const column_labels[])
+{
+    if (columns == sizeof(*column_labels) / sizeof(column_labels[0]))
+    {
+        std::cerr << "Columns_labels do not match amount of columns" << std::endl;
+        throw 1;
+    };
+
+    std::vector<std::vector<std::string>> data = getData(query.ToStdString(), database);
     wxGrid *grid = new wxGrid(parent, wxID_ANY, wxDefaultPosition, wxSize(400, 300));
 
     grid->CreateGrid(rows, columns);
@@ -15,34 +50,48 @@ export void createTable(wxWindow *parent, int rows, int columns)
     grid->SetDefaultRowSize(60, true);
     grid->SetDefaultColSize(120, true);
 
-    for (int row = 0; row < rows; ++row)
+    for (int i = 0; i < data.size() && i < rows; i++)
     {
-        grid->SetRowSize(row, 60);
+        for (int j = 0; j < data[i].size() && j < columns; j++)
+        {
+            grid->SetCellValue(i, j, data[i][j]);
+        }
     }
-    for (int column = 0; column < columns; ++column)
+    for (int row = 0; row < rows; row++)
     {
-        grid->SetColSize(column, 120);
+        grid->SetRowSize(row, 25);
     }
+    for (int column = 0; column < columns; column++)
+    {
+        grid->SetColSize(column, 60);
+        grid->SetColLabelValue(column, column_labels[column]);
+    }
+
     grid->EndBatch();
 
-    grid->SetCellValue(0, 0, wxT("TEST"));
+    grid->SetRowLabelSize(0); // removes the duplicate 1..10 column
+    grid->AutoSizeColumns();
+
+    int totalW = grid->GetRowLabelSize();
+    for (int c = 0; c < columns; ++c) totalW += grid->GetColSize(c);
+
+    int totalH = grid->GetColLabelSize();
+    for (int r = 0; r < rows; ++r) totalH += grid->GetRowSize(r);
+
+    grid->SetMinClientSize(wxSize(totalW + 2, totalH + 2));
+
     grid->DisableDragRowSize();
     grid->DisableDragColSize();
     grid->DisableDragGridSize();
-
     grid->ForceRefresh();
-    grid->Fit();
-    parent->SetClientSize(grid->GetSize());
-    parent->Layout();
+
+    return grid;
 }
 
-// To be used for real data
-// const wxString rowLabels[] = { wxT("Row A"), wxT("Row B"), wxT("Row C") };
+
+
 // const wxString colLabels[] = { wxT("Col 1"), wxT("Col 2"), wxT("Col 3") };
 
-// for (int r = 0; r < rows && r < WXSIZEOF(rowLabels); ++r) {
-//     grid->SetRowLabelValue(r, rowLabels[r]);
-// }
 // for (int c = 0; c < columns && c < WXSIZEOF(colLabels); ++c) {
 //     grid->SetColLabelValue(c, colLabels[c]);
 // }
