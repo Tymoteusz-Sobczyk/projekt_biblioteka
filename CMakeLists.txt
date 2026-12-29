@@ -47,6 +47,7 @@ set(MODULES
    src/modules/common/defines.cppm
    src/modules/common/table.cppm
    src/modules/main/mainFrame.cppm
+   src/modules/main/booksNote.cppm
 )
 
 if(CMAKE_BUILD_TYPE STREQUAL "Release")

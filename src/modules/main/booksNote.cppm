@@ -1,0 +1,335 @@
+module;
+#include <wx/listbook.h>
+#include <wx/generic/grid.h>
+#include <pqxx/pqxx>
+#include <wx/wx.h>
+#include <string>
+
+
+
+export module booksNote;
+import table;
+import defines;
+
+export class booksNote : public wxPanel
+{
+public:
+    booksNote(wxListbook *notebook, std::optional<pqxx::connection> &database);
+
+private:
+    wxGrid* table;
+    // Simple variable for dynamically changing shown rows in table
+    // initially 0, because we show rows from starting point = 1
+    int offset = 0;
+    int total_rows_count;
+
+    // Magic numbers needed for accept_edit_button
+    int INTERACTION_MODE = 0;
+    #define EDIT_MODE 1
+    #define ADD_MODE 0
+
+    wxListbook *notebook;
+    std::optional<pqxx::connection> &database;
+    wxButton *previous_button;
+    wxButton *next_button;
+    wxTextCtrl *title_input;
+    wxTextCtrl *publisher_input;
+    wxTextCtrl *year_input;
+    wxChoice *authors_list;
+    wxChoice *genres_list;
+    wxChoice *book_indices_list;
+    // Needed for checking author foreign key
+    wxArrayString author_indices;
+    wxArrayString author_options;
+    // Needed for checking genre foreign key
+    wxArrayString genre_indices;
+    wxArrayString genre_options;
+    // Editing existing book
+    wxArrayString book_indices;
+    wxButton *clear_selection;
+    wxButton *accept_edit_button;
+
+    // Functions and methods
+
+    // Repetitive tasks
+    wxChoice *createList(wxString query, wxArrayString indices, wxArrayString options);
+    wxChoice *createList(wxString query, wxArrayString indices, int EVENT_ID);
+    int getTotalRows() const;
+
+    // Event handling
+    void onPrevious(wxCommandEvent &event);
+    void onNext(wxCommandEvent &event);
+    void onSelect(wxCommandEvent &event);
+    void onClearSelection(wxCommandEvent &event);
+    void onCommit(wxCommandEvent &event);
+    DECLARE_EVENT_TABLE();
+};
+
+BEGIN_EVENT_TABLE(booksNote, wxPanel)
+
+EVT_BUTTON(ID::ID_PREVIOUS, booksNote::onPrevious)
+EVT_BUTTON(ID::ID_NEXT, booksNote::onNext)
+EVT_CHOICE(ID::ID_SELECT, booksNote::onSelect)
+EVT_BUTTON(ID::ID_CLEAR, booksNote::onClearSelection)
+EVT_BUTTON(ID::ID_COMMIT, booksNote::onCommit)
+
+END_EVENT_TABLE()
+
+booksNote::booksNote(wxListbook *notebook, std::optional<pqxx::connection> &database) : notebook(notebook), database(database){
+    Create(notebook, wxID_ANY);
+    total_rows_count = getTotalRows();
+    wxStaticText *note_label = new wxStaticText(this, wxID_ANY, wxT("Wszystkie książki"), wxDefaultPosition, wxDefaultSize);
+
+    table = createTable(this, 10, 6, database, books_query, books_cols_labels);
+
+    wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(note_label, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 8);
+    sizer->Add(table, 0, wxEXPAND | wxALL, 10);
+
+    // Buttons for navigating books table
+    previous_button = new wxButton(this, ID::ID_PREVIOUS, wxT("<--"));
+    next_button = new wxButton(this, ID::ID_NEXT, wxT("-->"));
+
+    wxBoxSizer *buttons_sizer = new wxBoxSizer(wxHORIZONTAL);
+    buttons_sizer->Add(previous_button, 0, wxALIGN_LEFT | wxALL, 5);
+    buttons_sizer->Add(next_button, 0, wxALIGN_LEFT | wxALL, 5);
+
+    sizer->Add(buttons_sizer, 0, wxLEFT | wxALL, 8);
+
+    // "Form" for adding or editing an entry in table
+    // -----------------------------------------------------------------------------
+    wxBoxSizer *inputs_sizer = new wxBoxSizer(wxHORIZONTAL);
+
+    // Title inputs
+    wxBoxSizer *title_input_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *title_label = new wxStaticText(this, wxID_ANY, wxT("Nowy tytuł:"));
+    title_input = new wxTextCtrl(this, wxID_ANY, wxT(""));
+    title_input->SetHint(wxT("...."));
+    title_input_sizer->Add(title_label, 0,  wxALL, 5);
+    title_input_sizer->Add(title_input, 0, wxALL, 5);
+
+    inputs_sizer->Add(title_input_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+
+    // Publisher inputs
+    wxBoxSizer *publisher_input_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *publisher_label = new wxStaticText(this, wxID_ANY, wxT("Wydawca:"));
+    publisher_input = new wxTextCtrl(this, wxID_ANY, wxT(""));
+    publisher_input->SetHint(wxT("...."));
+    publisher_input_sizer->Add(publisher_label, 0, wxALL, 5);
+    publisher_input_sizer->Add(publisher_input, 0, wxALL, 5);
+
+    inputs_sizer->Add(publisher_input_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+
+    // Year of release inputs
+    wxBoxSizer *year_input_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *year_label = new wxStaticText(this, wxID_ANY, wxT("Rok publikacji:"));
+    year_input = new wxTextCtrl(this, wxID_ANY, wxT(""));
+    year_input->SetHint(wxT("...."));
+    year_input_sizer->Add(year_label, 0, wxALL, 5);
+    year_input_sizer->Add(year_input, 0, wxALL, 5);
+
+    inputs_sizer->Add(year_input_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+
+    // "Form" for lists of authors and genres
+    wxBoxSizer *lists_sizer = new wxBoxSizer(wxHORIZONTAL);
+
+    // Author's dropdown list
+    wxBoxSizer *authors_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *author_label = new wxStaticText(this, wxID_ANY, wxT("Autor:"));
+    authors_list = createList("SELECT id, imie || ' ' || nazwisko FROM autorzy ORDER BY nazwisko ASC", author_indices, author_options);
+    authors_sizer->Add(author_label, 0, wxALL, 5);
+    authors_sizer->Add(authors_list, 0, wxALL, 5);
+
+    lists_sizer->Add(authors_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+
+    // Genre's dropdown list
+    wxBoxSizer *genres_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *genre_label = new wxStaticText(this, wxID_ANY, wxT("Gatunek:"));
+    genres_list = createList("SELECT id, nazwa FROM gatunki ORDER BY nazwa ASC", genre_indices, genre_options);
+    genres_sizer->Add(genre_label, 0, wxALL, 5);
+    genres_sizer->Add(genres_list, 0, wxALL, 5);
+
+    lists_sizer->Add(genres_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+
+    // ID dropdown list
+    wxBoxSizer *id_sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *id_label = new wxStaticText(this, wxID_ANY, wxT("ID"));
+    book_indices_list = createList("SELECT id FROM książki ORDER BY id ASC", book_indices, ID::ID_SELECT);
+    id_sizer->Add(id_label, 0, wxALL, 5);
+    id_sizer->Add(book_indices_list, 0, wxALL, 5);
+
+    lists_sizer->Add(id_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+    // Clear id selection button
+    clear_selection = new wxButton(this, ID::ID_CLEAR, wxT("X"));
+    clear_selection->SetSize(clear_selection->GetBestSize());
+    clear_selection->SetMinSize(wxSize(20,20));
+
+
+    lists_sizer->Add(clear_selection, 0, wxALIGN_LEFT | wxALIGN_BOTTOM | wxALL, 5);
+
+    accept_edit_button = new wxButton(this, ID::ID_COMMIT, wxT("Dodaj książkę"));
+
+    sizer->Add(inputs_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+    sizer->Add(lists_sizer, 0, wxALIGN_LEFT | wxALL, 5);
+    sizer->Add(accept_edit_button, 0, wxALIGN_RIGHT | wxALL, 5);
+    SetSizer(sizer);
+    Layout();
+}
+
+
+wxChoice *booksNote::createList(wxString const query, wxArrayString indices, wxArrayString options)
+{
+    // Acquiring data
+    try{
+        pqxx::work transaction(*database);
+
+        pqxx::result result = transaction.exec(query.ToStdString(wxConvUTF8));
+        auto amount_of_rows = result.size();
+
+        transaction.commit();
+        for (int row = 0; row < amount_of_rows; ++row)
+        {
+            indices.Add(result[row][0].as<std::string>());
+            options.Add(result[row][1].as<std::string>());
+        }
+    }catch (std::exception const &e){
+        std::cerr << e.what() << "\n";
+        return {};
+    }
+
+    wxChoice *list = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, options);
+    return list;
+}
+
+wxChoice *booksNote::createList(wxString  const query, wxArrayString indices, int EVENT_ID)
+{
+    // Acquiring data
+    try{
+        pqxx::work transaction(*database);
+
+        pqxx::result result = transaction.exec(query.ToStdString(wxConvUTF8));
+        auto amount_of_rows = result.size();
+
+        transaction.commit();
+        for (int row = 0; row < amount_of_rows; ++row)
+        {
+            indices.Add(result[row][0].as<std::string>());
+        }
+    }catch (std::exception const &e){
+        std::cerr << e.what() << "\n";
+        return {};
+    }
+
+    wxChoice *list = new wxChoice(this, EVENT_ID, wxDefaultPosition, wxDefaultSize, indices);
+    return list;
+}
+
+int booksNote::getTotalRows() const
+{
+    try{
+        pqxx::work transaction(*database);
+        int count  = transaction.query_value<int>("SELECT COUNT(id) FROM książki;");
+        transaction.commit();
+        return count;
+    }catch (std::exception const &e){
+        std::cerr << e.what() << "\n";
+        return 0;
+    }
+}
+
+void booksNote::onPrevious(wxCommandEvent &event)
+{
+    if (offset == 0)
+    {
+        return;
+    }
+    offset -= 10;
+    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id LIMIT 10";
+    query += " OFFSET " + std::to_string(offset) + ";";
+    repopulateTable(query, table, database);
+    return;
+}
+
+void booksNote::onNext(wxCommandEvent &event)
+{
+    if (offset + 10 >= total_rows_count)
+    {
+        return;
+    }
+    offset += 10;
+    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id LIMIT 10";
+    query += " OFFSET " + std::to_string(offset) + ";";
+    repopulateTable(query, table, database);
+    return;
+}
+
+void booksNote::onSelect(wxCommandEvent &event)
+{
+    if ( INTERACTION_MODE == EDIT_MODE) return;
+    accept_edit_button->SetLabel("Edytuj książkę");
+    INTERACTION_MODE = EDIT_MODE;
+}
+
+void booksNote::onClearSelection(wxCommandEvent &event)
+{
+    if (INTERACTION_MODE == ADD_MODE) return;
+    book_indices_list->SetSelection(wxNOT_FOUND);
+    accept_edit_button->SetLabel("Dodaj książkę");
+    INTERACTION_MODE = ADD_MODE;
+}
+
+
+// TO DO:
+// Add protection against invalid data: empty strings, fk validaion, uniques
+// Handling database SQL erros
+void booksNote::onCommit(wxCommandEvent &event)
+{
+    std::string title = title_input->GetValue().utf8_string();
+    std::string publisher = publisher_input->GetValue().utf8_string();
+    std::string year = year_input->GetValue().utf8_string();
+    int author = authors_list->GetSelection();
+    int genre = genres_list->GetSelection();
+
+    if (INTERACTION_MODE == EDIT_MODE)
+    {
+        try
+        {
+            int id = book_indices_list->GetSelection();
+            pqxx::work transaction(*database);
+                transaction.exec_params(
+                "UPDATE książki SET tytuł = $1, gatunek_id = $2, autor_id = $3, wydawnictwo = $4, rok_wydania = $5 WHERE id = $6",
+                title,
+                genre,
+                author,
+                publisher,
+                year,
+                id
+                );
+            transaction.commit();
+        }catch (std::exception const &e)
+        {
+            std::cerr << e.what() << std::endl;
+            return;
+        }
+    }else
+    {
+        try
+        {
+            int id = book_indices_list->GetSelection();
+            pqxx::work transaction(*database);
+            transaction.exec_params(
+            "INSERT INTO książki (tytuł, gatunek_id, autor_id, wydawnictwo, rok_wydania) VALUES ($1,$2,$3,$4,$5)",
+            title,
+            genre,
+            author,
+            publisher,
+            year
+            );
+            transaction.commit();
+        }catch (std::exception const &e)
+        {
+            std::cerr << e.what() << std::endl;
+            return;
+        }
+    }
+}

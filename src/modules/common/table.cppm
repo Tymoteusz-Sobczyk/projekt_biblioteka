@@ -88,10 +88,27 @@ export wxGrid *createTable(wxWindow *parent, int const &rows, int const &columns
     return grid;
 }
 
+export void repopulateTable(wxString const &query, wxGrid *grid, std::optional<pqxx::connection> &database)
+{
+    std::vector<std::vector<std::string>> data = getData(query.ToStdString(), database);
+    grid->BeginBatch();
+    int columns = data[0].size();
+    for (int i = 0; i < data.size(); i++)
+    {
+        for (int j = 0; j < columns; j++)
+        {
+            grid->SetCellValue(i, j, data[i][j]);
+        }
+    }
+    if (data.size() < 10)
+    {
+        for (int i = data.size(); i < grid->GetNumberRows(); i++)
+        {
+            for (int j = 0; j < columns; j++)
+            grid->SetCellValue(i, j, wxEmptyString);
+        }
+    }
+    grid->EndBatch();
+    grid->ForceRefresh();
+}
 
-
-// const wxString colLabels[] = { wxT("Col 1"), wxT("Col 2"), wxT("Col 3") };
-
-// for (int c = 0; c < columns && c < WXSIZEOF(colLabels); ++c) {
-//     grid->SetColLabelValue(c, colLabels[c]);
-// }
