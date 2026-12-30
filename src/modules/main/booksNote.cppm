@@ -52,9 +52,12 @@ private:
     // Functions and methods
 
     // Repetitive tasks
-    wxChoice *createList(wxString query, wxArrayString indices, wxArrayString options);
-    wxChoice *createList(wxString query, wxArrayString indices, int EVENT_ID);
+    wxChoice *createList(wxString query, wxArrayString &indices, wxArrayString &options);
+    wxChoice *createList(wxString query, wxArrayString &indices, int EVENT_ID);
     int getTotalRows() const;
+    bool isInt(std::string const &string) const;
+    int const matchNameToId(wxArrayString const &names, wxArrayString const &indices, std::string const &string) const;
+    void updateList(wxString const query, wxArrayString &options, wxChoice *list);
 
     // Event handling
     void onPrevious(wxCommandEvent &event);
@@ -112,7 +115,7 @@ booksNote::booksNote(wxListbook *notebook, std::optional<pqxx::connection> &data
 
     // Publisher inputs
     wxBoxSizer *publisher_input_sizer = new wxBoxSizer(wxVERTICAL);
-    wxStaticText *publisher_label = new wxStaticText(this, wxID_ANY, wxT("Wydawca:"));
+    wxStaticText *publisher_label = new wxStaticText(this, wxID_ANY, wxT("Wydawnictwo:"));
     publisher_input = new wxTextCtrl(this, wxID_ANY, wxT(""));
     publisher_input->SetHint(wxT("...."));
     publisher_input_sizer->Add(publisher_label, 0, wxALL, 5);
@@ -177,7 +180,7 @@ booksNote::booksNote(wxListbook *notebook, std::optional<pqxx::connection> &data
 }
 
 
-wxChoice *booksNote::createList(wxString const query, wxArrayString indices, wxArrayString options)
+wxChoice *booksNote::createList(wxString const query, wxArrayString &indices, wxArrayString &options)
 {
     // Acquiring data
     try{
@@ -201,7 +204,7 @@ wxChoice *booksNote::createList(wxString const query, wxArrayString indices, wxA
     return list;
 }
 
-wxChoice *booksNote::createList(wxString  const query, wxArrayString indices, int EVENT_ID)
+wxChoice *booksNote::createList(wxString  const query, wxArrayString &indices, int EVENT_ID)
 {
     // Acquiring data
     try{
@@ -224,6 +227,27 @@ wxChoice *booksNote::createList(wxString  const query, wxArrayString indices, in
     return list;
 }
 
+void booksNote::updateList(wxString const query, wxArrayString &options, wxChoice *list)
+{
+    // Acquiring data
+    options.Clear();
+    try{
+        pqxx::work transaction(*database);
+
+        pqxx::result result = transaction.exec(query.ToStdString(wxConvUTF8));
+        auto amount_of_rows = result.size();
+
+        transaction.commit();
+        for (int row = 0; row < amount_of_rows; ++row)
+        {
+            options.Add(result[row][0].as<std::string>());
+        }
+    }catch (std::exception const &e){
+        std::cerr << e.what() << "\n";
+        return;
+    }
+    list->Set(options);
+}
 int booksNote::getTotalRows() const
 {
     try{
@@ -244,7 +268,7 @@ void booksNote::onPrevious(wxCommandEvent &event)
         return;
     }
     offset -= 10;
-    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id LIMIT 10";
+    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
     query += " OFFSET " + std::to_string(offset) + ";";
     repopulateTable(query, table, database);
     return;
@@ -257,7 +281,7 @@ void booksNote::onNext(wxCommandEvent &event)
         return;
     }
     offset += 10;
-    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id LIMIT 10";
+    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
     query += " OFFSET " + std::to_string(offset) + ";";
     repopulateTable(query, table, database);
     return;
@@ -280,30 +304,50 @@ void booksNote::onClearSelection(wxCommandEvent &event)
 
 
 // TO DO:
-// Add protection against invalid data: empty strings, fk validaion, uniques
 // Handling database SQL erros
 void booksNote::onCommit(wxCommandEvent &event)
 {
     std::string title = title_input->GetValue().utf8_string();
-    std::string publisher = publisher_input->GetValue().utf8_string();
+    if (title.empty())
+    {
+        wxMessageBox("Tytuł nie może być pusty!", "Tekst", wxOK | wxICON_WARNING, this);
+        return;
+    }
+
+    std::string genre = genres_list->GetStringSelection().utf8_string();
+    int genre_id = matchNameToId(genre_options, genre_indices, genre);
+    if (genre_id == wxNOT_FOUND)
+    {
+        wxMessageBox("Gatunek nie może być pusty!", "Tekst", wxOK | wxICON_WARNING, this);
+        return;
+    }
+
     std::string year = year_input->GetValue().utf8_string();
-    int author = authors_list->GetSelection();
-    int genre = genres_list->GetSelection();
+    if (!isInt(year))
+    {
+        wxMessageBox("Niedozwolone znaki w polu 'Rok publikacji'!", "Tekst", wxOK | wxICON_WARNING, this);
+        return;
+    }
+
+    std::string publisher = publisher_input->GetValue().utf8_string();
+    std::string author = authors_list->GetStringSelection().utf8_string();
+    int author_id = matchNameToId(author_options, author_indices, author);
 
     if (INTERACTION_MODE == EDIT_MODE)
     {
         try
         {
             int id = book_indices_list->GetSelection();
+            int book_id = std::stoi(book_indices[id].ToStdString(wxConvUTF8));
             pqxx::work transaction(*database);
                 transaction.exec_params(
                 "UPDATE książki SET tytuł = $1, gatunek_id = $2, autor_id = $3, wydawnictwo = $4, rok_wydania = $5 WHERE id = $6",
                 title,
-                genre,
-                author,
+                genre_id,
+                author_id,
                 publisher,
                 year,
-                id
+                book_id
                 );
             transaction.commit();
         }catch (std::exception const &e)
@@ -320,8 +364,8 @@ void booksNote::onCommit(wxCommandEvent &event)
             transaction.exec_params(
             "INSERT INTO książki (tytuł, gatunek_id, autor_id, wydawnictwo, rok_wydania) VALUES ($1,$2,$3,$4,$5)",
             title,
-            genre,
-            author,
+            genre_id,
+            author_id,
             publisher,
             year
             );
@@ -332,4 +376,36 @@ void booksNote::onCommit(wxCommandEvent &event)
             return;
         }
     }
+    total_rows_count++;
+    std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
+    query += " OFFSET " + std::to_string(offset) + ";";
+    repopulateTable(query, table, database);
+    updateList("SELECT id FROM książki ORDER BY id ASC", book_indices, book_indices_list);
+}
+
+bool booksNote::isInt(std::string const &string) const
+{
+    // Year is not obligatory in my database
+    if (string.empty()) return true;
+    try
+    {
+        size_t pos = 0;
+        (void)std::stoi(string, &pos, 10);
+        return pos == string.size();
+    }catch (std::exception const &e)
+    {
+        return false;
+    }
+}
+
+int const booksNote::matchNameToId(wxArrayString const &names, wxArrayString const &indices, std::string const &string) const
+{
+    for (int i = 0; i < names.size(); i++)
+    {
+        if (string == names[i])
+        {
+            return std::stoi(indices[i].ToStdString(wxConvUTF8));
+        }
+    }
+    return wxNOT_FOUND;
 }
