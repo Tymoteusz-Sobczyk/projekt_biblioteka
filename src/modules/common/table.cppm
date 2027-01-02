@@ -88,21 +88,24 @@ export wxGrid *createTable(wxWindow *parent, int const &rows, int const &columns
     return grid;
 }
 
-export void repopulateTable(wxString const &query, wxGrid *grid, std::optional<pqxx::connection> &database)
+// Returns the amount of rows of actual data
+export int repopulateTable(wxString const &query, wxGrid *grid, std::optional<pqxx::connection> &database)
 {
+
     std::vector<std::vector<std::string>> data = getData(query.ToStdString(), database);
     grid->BeginBatch();
     int columns = data[0].size();
-    for (int i = 0; i < data.size(); i++)
+    int current_row_count = data.size();
+    for (int i = 0; i < current_row_count; i++)
     {
         for (int j = 0; j < columns; j++)
         {
             grid->SetCellValue(i, j, data[i][j]);
         }
     }
-    if (data.size() < 10)
+    if (current_row_count < 10)
     {
-        for (int i = data.size(); i < grid->GetNumberRows(); i++)
+        for (int i = current_row_count; i < grid->GetNumberRows(); i++)
         {
             for (int j = 0; j < columns; j++)
             grid->SetCellValue(i, j, wxEmptyString);
@@ -110,5 +113,6 @@ export void repopulateTable(wxString const &query, wxGrid *grid, std::optional<p
     }
     grid->EndBatch();
     grid->ForceRefresh();
+    return current_row_count;
 }
 

@@ -23,6 +23,7 @@ private:
     int offset = 0;
     int total_rows_count;
 
+    int current_rows_count;
     // Magic numbers needed for accept_edit_button
     int INTERACTION_MODE = 0;
     #define EDIT_MODE 1
@@ -58,6 +59,7 @@ private:
     bool isInt(std::string const &string) const;
     int const matchNameToId(wxArrayString const &names, wxArrayString const &indices, std::string const &string) const;
     void updateList(wxString const query, wxArrayString &options, wxChoice *list);
+    void onDelete(int id);
 
     // Event handling
     void onPrevious(wxCommandEvent &event);
@@ -65,6 +67,16 @@ private:
     void onSelect(wxCommandEvent &event);
     void onClearSelection(wxCommandEvent &event);
     void onCommit(wxCommandEvent &event);
+    void onDelete1(wxCommandEvent &event);
+    void onDelete2(wxCommandEvent &event);
+    void onDelete3(wxCommandEvent &event);
+    void onDelete4(wxCommandEvent &event);
+    void onDelete5(wxCommandEvent &event);
+    void onDelete6(wxCommandEvent &event);
+    void onDelete7(wxCommandEvent &event);
+    void onDelete8(wxCommandEvent &event);
+    void onDelete9(wxCommandEvent &event);
+    void onDelete10(wxCommandEvent &event);
     DECLARE_EVENT_TABLE();
 };
 
@@ -76,18 +88,52 @@ EVT_CHOICE(ID::ID_SELECT, booksNote::onSelect)
 EVT_BUTTON(ID::ID_CLEAR, booksNote::onClearSelection)
 EVT_BUTTON(ID::ID_COMMIT, booksNote::onCommit)
 
+EVT_BUTTON(ID::ID_DELETE1, booksNote::onDelete1)
+EVT_BUTTON(ID::ID_DELETE2, booksNote::onDelete2)
+EVT_BUTTON(ID::ID_DELETE3, booksNote::onDelete3)
+EVT_BUTTON(ID::ID_DELETE4, booksNote::onDelete4)
+EVT_BUTTON(ID::ID_DELETE5, booksNote::onDelete5)
+EVT_BUTTON(ID::ID_DELETE6, booksNote::onDelete6)
+EVT_BUTTON(ID::ID_DELETE7, booksNote::onDelete7)
+EVT_BUTTON(ID::ID_DELETE8, booksNote::onDelete8)
+EVT_BUTTON(ID::ID_DELETE9, booksNote::onDelete9)
+EVT_BUTTON(ID::ID_DELETE10, booksNote::onDelete10)
 END_EVENT_TABLE()
 
 booksNote::booksNote(wxListbook *notebook, std::optional<pqxx::connection> &database) : notebook(notebook), database(database){
     Create(notebook, wxID_ANY);
     total_rows_count = getTotalRows();
+
+
     wxStaticText *note_label = new wxStaticText(this, wxID_ANY, wxT("Wszystkie książki"), wxDefaultPosition, wxDefaultSize);
 
     table = createTable(this, 10, 6, database, books_query, books_cols_labels);
-
+    current_rows_count = table->GetNumberRows();
     wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
-    sizer->Add(note_label, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 8);
-    sizer->Add(table, 0, wxEXPAND | wxALL, 10);
+
+    wxBoxSizer *table_and_delete_buttons = new wxBoxSizer(wxHORIZONTAL);
+
+    sizer->Add(note_label, 0,  wxTOP, 8);
+    table_and_delete_buttons->Add(table, 0, wxEXPAND | wxALL, 10);
+
+    wxBoxSizer *delete_buttons_sizer = new wxBoxSizer(wxVERTICAL);
+    // wxStaticText *delete_buttons_label = new wxStaticText(this, wxID_ANY, wxT("Usuwanie"), wxDefaultPosition, wxDefaultSize);
+    // delete_buttons_label->SetMinSize(wxSize(-1, 20));
+    // delete_buttons_sizer->Add(delete_buttons_label, 0,  wxALL, 5);
+
+    delete_buttons_sizer->AddSpacer(table->GetColLabelSize());
+    // Create 10 buttons with 10 next ID_DELETE's
+    for (int i = 0; i < 10; i++)
+    {
+        int row_height = table->GetRowSize(i);
+        wxButton *delete_button = new wxButton(this, ID_DELETE1 + i, wxT("X " + std::to_string(i + 1)),wxDefaultPosition,wxSize(24, 22), wxBU_EXACTFIT);
+        delete_button->SetMinSize(wxSize(24, row_height));
+        delete_buttons_sizer->Add(delete_button, 0,  wxLEFT | wxRIGHT, 2);
+    }
+
+    table_and_delete_buttons->Add(delete_buttons_sizer, 0 ,  wxALL, 5);
+
+    sizer->Add(table_and_delete_buttons, 0, wxALL, 8);
 
     // Buttons for navigating books table
     previous_button = new wxButton(this, ID::ID_PREVIOUS, wxT("<--"));
@@ -174,7 +220,7 @@ booksNote::booksNote(wxListbook *notebook, std::optional<pqxx::connection> &data
 
     sizer->Add(inputs_sizer, 0, wxALIGN_LEFT | wxALL, 5);
     sizer->Add(lists_sizer, 0, wxALIGN_LEFT | wxALL, 5);
-    sizer->Add(accept_edit_button, 0, wxALIGN_RIGHT | wxALL, 5);
+    sizer->Add(accept_edit_button, 0, wxALIGN_LEFT | wxALL, 5);
     SetSizer(sizer);
     Layout();
 }
@@ -270,8 +316,7 @@ void booksNote::onPrevious(wxCommandEvent &event)
     offset -= 10;
     std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
     query += " OFFSET " + std::to_string(offset) + ";";
-    repopulateTable(query, table, database);
-    return;
+    current_rows_count = repopulateTable(query, table, database);
 }
 
 void booksNote::onNext(wxCommandEvent &event)
@@ -283,8 +328,7 @@ void booksNote::onNext(wxCommandEvent &event)
     offset += 10;
     std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
     query += " OFFSET " + std::to_string(offset) + ";";
-    repopulateTable(query, table, database);
-    return;
+    current_rows_count = repopulateTable(query, table, database);
 }
 
 void booksNote::onSelect(wxCommandEvent &event)
@@ -302,9 +346,8 @@ void booksNote::onClearSelection(wxCommandEvent &event)
     INTERACTION_MODE = ADD_MODE;
 }
 
-
 // TO DO:
-// Handling database SQL erros
+// Handling database SQL errors
 void booksNote::onCommit(wxCommandEvent &event)
 {
     std::string title = title_input->GetValue().utf8_string();
@@ -379,7 +422,7 @@ void booksNote::onCommit(wxCommandEvent &event)
     total_rows_count++;
     std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
     query += " OFFSET " + std::to_string(offset) + ";";
-    repopulateTable(query, table, database);
+    current_rows_count = repopulateTable(query, table, database);
     updateList("SELECT id FROM książki ORDER BY id ASC", book_indices, book_indices_list);
 }
 
@@ -409,3 +452,46 @@ int const booksNote::matchNameToId(wxArrayString const &names, wxArrayString con
     }
     return wxNOT_FOUND;
 }
+
+void booksNote::onDelete(int id)
+{
+    if (id >= current_rows_count) return;
+    try
+    {
+        int target = std::stoi(book_indices[id + offset].ToStdString(wxConvUTF8));
+        pqxx::work transaction(*database);
+        transaction.exec_params(
+        "DELETE FROM książki WHERE id = $1",
+        target
+        );
+        transaction.commit();
+        total_rows_count--;
+        if (offset >= total_rows_count && offset > 0)
+        {
+            offset = std::max(0, offset - 10);
+        }
+        updateList("SELECT id FROM książki ORDER BY id ASC", book_indices, book_indices_list);
+        std::string query = "SELECT k.id, k.tytuł, a.imie || ' ' || a.nazwisko as autor, g.nazwa, k.wydawnictwo, k.rok_wydania FROM książki as k LEFT JOIN gatunki g ON k.gatunek_id=g.id LEFT JOIN autorzy a ON k.autor_id=a.id ORDER BY id ASC LIMIT 10";
+        query += " OFFSET " + std::to_string(offset) + ";";
+        current_rows_count = repopulateTable(query, table, database);
+        if (current_rows_count == 0)
+        {
+            wxCommandEvent dummyEvent(wxEVT_BUTTON);
+            onPrevious(dummyEvent);
+        };
+    }catch (std::exception const &e)
+    {
+        std::cerr << e.what() << std::endl;
+    }
+}
+
+void booksNote::onDelete1(wxCommandEvent &event) { onDelete(0); }
+void booksNote::onDelete2(wxCommandEvent &event) { onDelete(1); }
+void booksNote::onDelete3(wxCommandEvent &event) { onDelete(2); }
+void booksNote::onDelete4(wxCommandEvent &event) { onDelete(3); }
+void booksNote::onDelete5(wxCommandEvent &event) { onDelete(4); }
+void booksNote::onDelete6(wxCommandEvent &event) { onDelete(5); }
+void booksNote::onDelete7(wxCommandEvent &event) { onDelete(6); }
+void booksNote::onDelete8(wxCommandEvent &event) { onDelete(7); }
+void booksNote::onDelete9(wxCommandEvent &event) { onDelete(8); }
+void booksNote::onDelete10(wxCommandEvent &event) { onDelete(9); }

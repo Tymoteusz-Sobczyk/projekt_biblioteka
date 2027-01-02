@@ -23,7 +23,7 @@ private:
 
 // ---------------------------------------------------------------------------------------------------------------------
 mainFrame::mainFrame(const wxString &title, std::optional<pqxx::connection> &database, session_info_t session_info)
-    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(750, 640), wxDEFAULT_FRAME_STYLE & ~(wxRESIZE_BORDER | wxMAXIMIZE_BOX)), database(database), session_info(session_info)
+    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(800, 680), wxDEFAULT_FRAME_STYLE & ~(wxRESIZE_BORDER | wxMAXIMIZE_BOX)), database(database), session_info(session_info)
 {
     wxListbook *notebook = new wxListbook(this, wxID_ANY, wxDefaultPosition, wxSize(300, 280));
 

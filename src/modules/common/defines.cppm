@@ -12,6 +12,16 @@ export enum ID : int
     ID_CLEAR = 6005,
     ID_COMMIT = 6006,
     ID_SELECT = 6007,
+    ID_DELETE1 = 6008,
+    ID_DELETE2 = 6009,
+    ID_DELETE3 = 6010,
+    ID_DELETE4 = 6011,
+    ID_DELETE5 = 6012,
+    ID_DELETE6 = 6013,
+    ID_DELETE7 = 6014,
+    ID_DELETE8 = 6015,
+    ID_DELETE9 = 6016,
+    ID_DELETE10 = 6017,
 };
 
 export typedef struct session_info_t
