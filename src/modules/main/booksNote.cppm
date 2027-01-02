@@ -10,6 +10,7 @@ module;
 export module booksNote;
 import table;
 import defines;
+import exception_handler;
 
 export class booksNote : public wxPanel
 {
@@ -55,7 +56,7 @@ private:
     // Repetitive tasks
     wxChoice *createList(wxString query, wxArrayString &indices, wxArrayString &options);
     wxChoice *createList(wxString query, wxArrayString &indices, int EVENT_ID);
-    int getTotalRows() const;
+    int getTotalRows();
     bool isInt(std::string const &string) const;
     int const matchNameToId(wxArrayString const &names, wxArrayString const &indices, std::string const &string) const;
     void updateList(wxString const query, wxArrayString &options, wxChoice *list);
@@ -225,7 +226,6 @@ booksNote::booksNote(wxListbook *notebook, std::optional<pqxx::connection> &data
     Layout();
 }
 
-
 wxChoice *booksNote::createList(wxString const query, wxArrayString &indices, wxArrayString &options)
 {
     // Acquiring data
@@ -242,7 +242,7 @@ wxChoice *booksNote::createList(wxString const query, wxArrayString &indices, wx
             options.Add(result[row][1].as<std::string>());
         }
     }catch (std::exception const &e){
-        std::cerr << e.what() << "\n";
+        exceptionMessage(std::current_exception(), this);
         return {};
     }
 
@@ -265,7 +265,7 @@ wxChoice *booksNote::createList(wxString  const query, wxArrayString &indices, i
             indices.Add(result[row][0].as<std::string>());
         }
     }catch (std::exception const &e){
-        std::cerr << e.what() << "\n";
+        exceptionMessage(std::current_exception(), this);
         return {};
     }
 
@@ -289,12 +289,13 @@ void booksNote::updateList(wxString const query, wxArrayString &options, wxChoic
             options.Add(result[row][0].as<std::string>());
         }
     }catch (std::exception const &e){
-        std::cerr << e.what() << "\n";
+        exceptionMessage(std::current_exception(), this);
         return;
     }
     list->Set(options);
 }
-int booksNote::getTotalRows() const
+
+int booksNote::getTotalRows()
 {
     try{
         pqxx::work transaction(*database);
@@ -302,7 +303,7 @@ int booksNote::getTotalRows() const
         transaction.commit();
         return count;
     }catch (std::exception const &e){
-        std::cerr << e.what() << "\n";
+        exceptionMessage(std::current_exception(), this);
         return 0;
     }
 }
@@ -395,7 +396,7 @@ void booksNote::onCommit(wxCommandEvent &event)
             transaction.commit();
         }catch (std::exception const &e)
         {
-            std::cerr << e.what() << std::endl;
+            exceptionMessage(std::current_exception(), this);
             return;
         }
     }else
@@ -415,7 +416,7 @@ void booksNote::onCommit(wxCommandEvent &event)
             transaction.commit();
         }catch (std::exception const &e)
         {
-            std::cerr << e.what() << std::endl;
+            exceptionMessage(std::current_exception(), this);
             return;
         }
     }
@@ -481,7 +482,7 @@ void booksNote::onDelete(int id)
         };
     }catch (std::exception const &e)
     {
-        std::cerr << e.what() << std::endl;
+        exceptionMessage(std::current_exception(), this);
     }
 }
 

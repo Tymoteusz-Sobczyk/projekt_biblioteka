@@ -46,6 +46,7 @@ set(MODULES
    src/modules/login/stream_handle.cppm
    src/modules/common/defines.cppm
    src/modules/common/table.cppm
+   src/modules/common/exception_handler.cppm
    src/modules/main/mainFrame.cppm
    src/modules/main/booksNote.cppm
 )
